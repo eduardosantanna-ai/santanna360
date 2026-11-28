@@ -72,6 +72,8 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--bo
 <h2>Devolutiva individual — versão para o avaliado</h2>
 <p>Texto breve de caráter educativo. Revise o conteúdo, converse com o participante e autorize a impressão. Esta versão não contém as 32 respostas individuais nem a ficha administrativa.</p>
 <label for="participantIntro">Interpretação em linguagem simples (editável)</label><textarea id="participantIntro" rows="5" maxlength="2200" style="width:100%;font:inherit;padding:10px"></textarea>
+<label for="participantQualitative">Resumo qualitativo — para entregar ao participante (editável)</label><textarea id="participantQualitative" rows="7" maxlength="3000" style="width:100%;font:inherit;padding:10px"></textarea>
+<p style="font-size:13px;color:#526475">A síntese considera as respostas do próprio participante; não compara pessoas nem define capacidade ou personalidade.</p>
 <label for="participantAction">Próximo passo de desenvolvimento (editável)</label><textarea id="participantAction" rows="3" maxlength="1200" style="width:100%;font:inherit;padding:10px"></textarea>
 <label style="font-weight:400"><input type="checkbox" id="participantApproved"> Revisei o texto, confirmei a finalidade e autorizo gerar a versão para o avaliado.</label>
 <div class="actions"><button type="button" id="participantPreview">Atualizar prévia</button><button type="button" id="participantPrint" disabled>Imprimir / salvar PDF do avaliado</button></div>
@@ -106,7 +108,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--bo
 'use strict';
 const byId=id=>document.getElementById(id);
 const client=window.S360Supabase.origins.includes(location.origin) && window.supabase?.createClient(window.S360Supabase.url,window.S360Supabase.key);
-let user=null,companies=[],evaluations=[],questions=[],activeId=null,selectedAssessment=null,savedFeedback=null,participantResult=null;
+let user=null,companies=[],evaluations=[],questions=[],activeId=null,selectedAssessment=null,savedFeedback=null,participantResult=null,participantAnswers=null;
 const initialParams=new URLSearchParams(location.search);
 const requestedCompany=initialParams.get('empresa'),requestedEvaluation=initialParams.get('avaliacao');
 let initialOpened=false, companyRequest=0, resultRequest=0;
@@ -216,8 +218,41 @@ const participantDescriptions={
  'Estrutura':'Você relatou maior afinidade com organização, planejamento e conferência de informações.',
  'Conexão':'Você relatou maior afinidade com comunicação, escuta e colaboração.'
 };
+
+const participantTopics={
+ C:['manutenção de entregas regulares','persistência em dificuldades','continuidade em tarefas longas','cumprimento de compromissos','manutenção de rotinas','dedicação a objetivos de longo prazo'],
+ A:['iniciativa para começar','busca de alternativas','decisões dentro da própria responsabilidade','transformação de objetivos em ações','atuação diante de obstáculos','proposição de próximos passos'],
+ E:['organização das etapas','conferência de informações','uso de registros','planejamento de prazos','organização de documentos','revisão de critérios de qualidade'],
+ X:['troca de informações','escuta de opiniões','alinhamento de expectativas','colaboração para resolver problemas','clareza das ideias','relacionamentos respeitosos']
+};
+const participantPrefixes={'Constância':'C','Ação':'A','Estrutura':'E','Conexão':'X'};
+function buildQualitativeSummary(result,answers){
+ if(!result||!answers||Object.keys(answers).length!==32)return '';
+ const ordered=[...result.dimensoes].sort((a,b)=>b.indice-a.indice);
+ const max=ordered[0].indice,leaders=ordered.filter(d=>max-d.indice<=result.limiarPiloto).map(d=>d.nome);
+ const lead=leaders.length===4
+   ?'Suas respostas ficaram próximas nas quatro dimensões, sem preferência claramente destacada.'
+   :'Neste momento, suas respostas sugerem maior afinidade relativa com '+leaders.join(' e ')+'. Isso representa preferências declaradas, e não características permanentes.';
+ const examples=[];
+ for(const d of ordered.slice(0,2)){
+  const key=participantPrefixes[d.nome],rank=participantTopics[key].map((topic,i)=>({topic,score:answers[key+String(i+1).padStart(2,'0')]}))
+    .filter(x=>Number.isInteger(x.score)).sort((a,b)=>b.score-a.score);
+  if(rank[0]&&rank[0].score>=4)examples.push('Em '+d.nome+', você concordou com afirmações ligadas a '+rank[0].topic+'.');
+ }
+ const strengths=examples.length?examples.join(' '):
+    'Os resultados não apontam concordância especialmente elevada nos exemplos diretos selecionados; seu contexto de trabalho pode esclarecer melhor essas preferências.';
+ const lower=ordered[ordered.length-1],key=participantPrefixes[lower.nome];
+ const low=participantTopics[key].map((topic,i)=>({topic,score:answers[key+String(i+1).padStart(2,'0')]}))
+   .filter(x=>Number.isInteger(x.score)).sort((a,b)=>a.score-b.score)[0];
+ const reflection=low&&low.score<=2
+   ?'Para reflexão, a afirmação sobre '+low.topic+' recebeu menor concordância. Vale explorar em quais situações essa prática pode ser útil, sem interpretar a resposta como deficiência.'
+   :'Para o desenvolvimento, escolha com seu orientador uma situação concreta em que possa ampliar seu repertório de atuação.';
+ return lead+'\n\n'+strengths+'\n\n'+reflection;
+}
+
 function resetParticipant(){
  participantResult=null;
+ participantAnswers=null;
  byId('participantEditor').classList.add('hidden');
  byId('participantSheet').classList.add('hidden');
  byId('participantApproved').checked=false;
@@ -234,6 +269,7 @@ function openParticipant(){
  byId('participantIntro').value=(phrases.join(' ')||
    'Suas respostas indicam preferências variadas nas quatro dimensões, sem um destaque isolado.')+
   ' Essas preferências são autorrelatadas e podem mudar conforme a situação e a experiência.';
+ byId('participantQualitative').value=buildQualitativeSummary(participantResult,participantAnswers);
  byId('participantAction').value='Converse sobre um exemplo concreto do seu trabalho e escolha uma ação viável para praticar nas próximas semanas. Combine como acompanhar sua evolução.';
  byId('participantApproved').checked=false;
  byId('participantEditor').classList.remove('hidden');
@@ -252,6 +288,8 @@ function makeParticipantPreview(){
  participantParagraph(root,'h3','O que suas respostas sugerem?');
  const main=byId('participantIntro').value.trim().slice(0,2200);
  participantParagraph(root,'p',main||'Nenhuma interpretação registrada.');
+ participantParagraph(root,'h3','Resumo qualitativo das suas respostas');
+ participantParagraph(root,'p',byId('participantQualitative').value.trim().slice(0,3000)||'Sem resumo qualitativo registrado.');
  participantParagraph(root,'h3','Visão geral das quatro dimensões');
  for(const name of ['Constância','Ação','Estrutura','Conexão']){
   const d=participantResult.dimensoes.find(x=>x.nome===name);if(!d)continue;
@@ -271,6 +309,7 @@ byId('participantOpen').addEventListener('click',openParticipant);
 byId('participantPreview').addEventListener('click',makeParticipantPreview);
 byId('participantIntro').addEventListener('input',()=>{byId('participantPrint').disabled=true;byId('participantApproved').checked=false;});
 byId('participantAction').addEventListener('input',()=>{byId('participantPrint').disabled=true;byId('participantApproved').checked=false;});
+byId('participantQualitative').addEventListener('input',()=>{byId('participantPrint').disabled=true;byId('participantApproved').checked=false;});
 byId('participantApproved').addEventListener('change',makeParticipantPreview);
 byId('participantPrint').addEventListener('click',()=>{
  if(!selectedAssessment||!participantResult||!byId('participantApproved').checked)return;
@@ -373,6 +412,7 @@ async function loadResult(assessmentId,companyId){
   }
   const resultado=window.MAP360Motor.calcular(respostas);
   participantResult=resultado;
+  participantAnswers={...respostas};
   window.MAP360Analitico.render(byId('report'),{calculo:resultado,respostas});
   const details=document.createElement('p');details.className='map-analytic-kicker';
   details.textContent='Participante: '+(selected.participante_nome||'Não informado')+' · Finalidade: '+(selected.finalidade||'—')+' · Registro: '+new Date(selected.criado_em).toLocaleDateString('pt-BR')+' · Documento experimental para devolutiva orientada.';
