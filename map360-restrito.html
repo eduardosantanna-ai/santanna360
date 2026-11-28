@@ -40,6 +40,18 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--bo
  .map-analytic-table tr,.map-analytic-score{break-inside:avoid;page-break-inside:avoid}
  #report p,#report li,#report td{orphans:3;widows:3;text-align:justify}
 }
+
+#participantSheet{background:white;padding:23px 27px;border:1px solid #dce3e8;border-radius:10px;margin:18px 0}
+#participantSheet h2{margin-top:0;color:var(--navy)}
+#participantSheet p{white-space:pre-wrap;line-height:1.6}
+#participantSheet .score-row{margin:9px 0}.score-line{height:9px;background:#e8edf1;border-radius:10px;overflow:hidden}.score-line span{display:block;height:100%;background:#b68b49}
+@media print{
+ body.print-participant header,body.print-participant .no-print,body.print-participant #summary,
+ body.print-participant #report,body.print-participant #feedbackPrint{display:none!important}
+ body.print-participant #participantSheet{display:block!important;border:0;padding:0;margin:0}
+ body.print-participant #participantSheet p{font-size:13px}
+ body:not(.print-participant) #participantSheet{display:none!important}
+}
 </style></head><body>
 <header><div><strong>SANT’ANNA 360 | MAP 360°</strong><small>Área restrita · Consulta de avaliações</small></div><nav><a href="painel.html">Painel</a> &nbsp; <a href="map360-convites-homologacao.html">Preparar convites</a> &nbsp; <a href="login.html">Login</a></nav></header>
 <main>
@@ -54,8 +66,18 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--bo
 </div>
 <div class="actions"><button id="refresh" type="button">Atualizar</button><button id="logout" type="button">Sair</button></div>
 </section>
-<section id="summary" class="card hidden"><h2>Relatório completo para devolutiva</h2><p id="participantHeader"></p><p id="resultTitle"></p><p id="resultExplain"></p><button id="print" class="no-print" type="button">Imprimir relatório analítico / PDF</button><label class="no-print" style="font-weight:400;margin-top:12px"><input id="includePdi" type="checkbox"> Incluir no PDF a devolutiva e o PDI já registrados</label><p id="pdfFeedbackNote" class="no-print" style="font-size:13px;color:#637387">Os compromissos somente serão incluídos se tiverem sido salvos no sistema.</p></section>
+<section id="summary" class="card hidden"><h2>Relatório completo para devolutiva</h2><p id="participantHeader"></p><p id="resultTitle"></p><p id="resultExplain"></p><button id="print" class="no-print" type="button">Imprimir relatório analítico / PDF</button><button id="participantOpen" class="no-print" type="button">Preparar devolutiva curta do avaliado</button><label class="no-print" style="font-weight:400;margin-top:12px"><input id="includePdi" type="checkbox"> Incluir no PDF a devolutiva e o PDI já registrados</label><p id="pdfFeedbackNote" class="no-print" style="font-size:13px;color:#637387">Os compromissos somente serão incluídos se tiverem sido salvos no sistema.</p></section>
 <div id="report" class="hidden"></div>
+<section id="participantEditor" class="card hidden no-print" aria-label="Revisão da devolutiva do avaliado">
+<h2>Devolutiva individual — versão para o avaliado</h2>
+<p>Texto breve de caráter educativo. Revise o conteúdo, converse com o participante e autorize a impressão. Esta versão não contém as 32 respostas individuais nem a ficha administrativa.</p>
+<label for="participantIntro">Interpretação em linguagem simples (editável)</label><textarea id="participantIntro" rows="5" maxlength="2200" style="width:100%;font:inherit;padding:10px"></textarea>
+<label for="participantAction">Próximo passo de desenvolvimento (editável)</label><textarea id="participantAction" rows="3" maxlength="1200" style="width:100%;font:inherit;padding:10px"></textarea>
+<label style="font-weight:400"><input type="checkbox" id="participantApproved"> Revisei o texto, confirmei a finalidade e autorizo gerar a versão para o avaliado.</label>
+<div class="actions"><button type="button" id="participantPreview">Atualizar prévia</button><button type="button" id="participantPrint" disabled>Imprimir / salvar PDF do avaliado</button></div>
+<p id="participantMessage" role="status" aria-live="polite">As alterações aqui são temporárias e não ficam gravadas no Supabase. Não inclua informações sensíveis.</p>
+</section>
+<section id="participantSheet" class="hidden" aria-label="Documento resumido do avaliado"></section>
 <section id="feedbackPrint" class="hidden" aria-label="Devolutiva registrada para impressão"></section>
 <section id="feedback" class="card hidden no-print">
 <h2>Registro da devolutiva e acompanhamento do PDI</h2>
@@ -84,7 +106,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--bo
 'use strict';
 const byId=id=>document.getElementById(id);
 const client=window.S360Supabase.origins.includes(location.origin) && window.supabase?.createClient(window.S360Supabase.url,window.S360Supabase.key);
-let user=null,companies=[],evaluations=[],questions=[],activeId=null,selectedAssessment=null,savedFeedback=null;
+let user=null,companies=[],evaluations=[],questions=[],activeId=null,selectedAssessment=null,savedFeedback=null,participantResult=null;
 const initialParams=new URLSearchParams(location.search);
 const requestedCompany=initialParams.get('empresa'),requestedEvaluation=initialParams.get('avaliacao');
 let initialOpened=false, companyRequest=0, resultRequest=0;
@@ -187,11 +209,80 @@ byId('feedbackForm').addEventListener('submit',async event=>{
  finally{submit.disabled=false;}
 });
 
+
+const participantDescriptions={
+ 'Constância':'Você relatou maior afinidade com continuidade, rotinas e acompanhamento de compromissos.',
+ 'Ação':'Você relatou maior afinidade com iniciativa, decisões e transformação de ideias em ações.',
+ 'Estrutura':'Você relatou maior afinidade com organização, planejamento e conferência de informações.',
+ 'Conexão':'Você relatou maior afinidade com comunicação, escuta e colaboração.'
+};
+function resetParticipant(){
+ participantResult=null;
+ byId('participantEditor').classList.add('hidden');
+ byId('participantSheet').classList.add('hidden');
+ byId('participantApproved').checked=false;
+ byId('participantPrint').disabled=true;
+ byId('participantSheet').replaceChildren();
+}
+function participantParagraph(parent,tag,text){
+ const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+}
+function openParticipant(){
+ if(!selectedAssessment||!participantResult)return;
+ const names=participantResult.predominancias||[];
+ const phrases=names.map(n=>participantDescriptions[n]).filter(Boolean);
+ byId('participantIntro').value=(phrases.join(' ')||
+   'Suas respostas indicam preferências variadas nas quatro dimensões, sem um destaque isolado.')+
+  ' Essas preferências são autorrelatadas e podem mudar conforme a situação e a experiência.';
+ byId('participantAction').value='Converse sobre um exemplo concreto do seu trabalho e escolha uma ação viável para praticar nas próximas semanas. Combine como acompanhar sua evolução.';
+ byId('participantApproved').checked=false;
+ byId('participantEditor').classList.remove('hidden');
+ byId('participantMessage').textContent='Revise e ajuste a redação antes de autorizar o documento.';
+ makeParticipantPreview();
+ byId('participantEditor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function makeParticipantPreview(){
+ if(!selectedAssessment||!participantResult)return;
+ const root=byId('participantSheet');root.replaceChildren();
+ participantParagraph(root,'h2','Sant’Anna 360° | MAP 360° — Sua devolutiva');
+ participantParagraph(root,'p','Participante: '+(selectedAssessment.participante_nome||'Não informado')+
+ ' · Avaliação: '+new Date(selectedAssessment.criado_em).toLocaleDateString('pt-BR'));
+ participantParagraph(root,'h3','O que é o MAP 360°?');
+ participantParagraph(root,'p','É um recurso experimental de autorreflexão sobre preferências de trabalho em quatro dimensões: Constância, Ação, Estrutura e Conexão. Não define sua personalidade nem mede capacidade ou desempenho.');
+ participantParagraph(root,'h3','O que suas respostas sugerem?');
+ const main=byId('participantIntro').value.trim().slice(0,2200);
+ participantParagraph(root,'p',main||'Nenhuma interpretação registrada.');
+ participantParagraph(root,'h3','Visão geral das quatro dimensões');
+ for(const name of ['Constância','Ação','Estrutura','Conexão']){
+  const d=participantResult.dimensoes.find(x=>x.nome===name);if(!d)continue;
+  const item=document.createElement('div');item.className='score-row';
+  participantParagraph(item,'strong',name+' — '+d.indice.toLocaleString('pt-BR',{maximumFractionDigits:1})+' / 100 (índice experimental)');
+  const track=document.createElement('div');track.className='score-line';
+  const fill=document.createElement('span');fill.style.width=Math.max(0,Math.min(100,d.indice))+'%';track.append(fill);item.append(track);root.append(item);
+ }
+ participantParagraph(root,'h3','Um próximo passo');
+ participantParagraph(root,'p',byId('participantAction').value.trim().slice(0,1200)||'A definir na conversa de devolutiva.');
+ participantParagraph(root,'p','Este documento resume respostas autorrelatadas. Os índices não são percentis nem parâmetros normativos. A interpretação exige diálogo e revisão humana e não deve embasar isoladamente seleção, promoção ou outras decisões profissionais.');
+ root.classList.remove('hidden');
+ byId('participantPrint').disabled=!byId('participantApproved').checked||!main;
+ byId('participantMessage').textContent='Prévia atualizada. O documento só pode ser impresso após a autorização de revisão.';
+}
+byId('participantOpen').addEventListener('click',openParticipant);
+byId('participantPreview').addEventListener('click',makeParticipantPreview);
+byId('participantIntro').addEventListener('input',()=>{byId('participantPrint').disabled=true;byId('participantApproved').checked=false;});
+byId('participantAction').addEventListener('input',()=>{byId('participantPrint').disabled=true;byId('participantApproved').checked=false;});
+byId('participantApproved').addEventListener('change',makeParticipantPreview);
+byId('participantPrint').addEventListener('click',()=>{
+ if(!selectedAssessment||!participantResult||!byId('participantApproved').checked)return;
+ makeParticipantPreview();document.body.classList.add('print-participant');window.print();
+});
+window.addEventListener('afterprint',()=>document.body.classList.remove('print-participant'));
+
 function clear(n){n.replaceChildren();}
 function cell(value){const e=document.createElement('td');e.textContent=value===null||value===undefined?'—':String(value);return e;}
 function validUuid(s){return typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);}
 async function init(){
- byId('app').classList.add('hidden');byId('summary').classList.add('hidden');byId('report').classList.add('hidden');byId('feedback').classList.add('hidden');byId('includePdi').checked=false;savedFeedback=null;syncFeedbackPrint();selectedAssessment=null;
+ byId('app').classList.add('hidden');byId('summary').classList.add('hidden');byId('report').classList.add('hidden');byId('feedback').classList.add('hidden');byId('includePdi').checked=false;savedFeedback=null;syncFeedbackPrint();selectedAssessment=null;resetParticipant();
  if(!client||!window.MAP360Motor||!window.MAP360Analitico){document.body.classList.add('ready');status('Falha ao carregar componentes do sistema.','error');return;}
  try{
   const {data,error}=await client.auth.getUser();
@@ -228,7 +319,7 @@ async function loadCompany(){
  const request=++companyRequest;
  ++resultRequest;
  const id=byId('empresa').value;
- byId('summary').classList.add('hidden');byId('report').classList.add('hidden');byId('feedback').classList.add('hidden');selectedAssessment=null;
+ byId('summary').classList.add('hidden');byId('report').classList.add('hidden');byId('feedback').classList.add('hidden');selectedAssessment=null;resetParticipant();
  if(!companies.some(c=>c.id===id)){status('Empresa não autorizada.','error');return;}
  activeId=id;status('Buscando avaliações autorizadas...');
  const {data,error}=await client.from('map_avaliacoes')
@@ -254,7 +345,7 @@ async function loadCompany(){
 async function loadResult(assessmentId,companyId){
  if(companyId!==activeId||!validUuid(assessmentId)||!validUuid(companyId))return;
  const request=++resultRequest;
- byId('summary').classList.add('hidden');byId('report').classList.add('hidden');byId('feedback').classList.add('hidden');selectedAssessment=null;
+ byId('summary').classList.add('hidden');byId('report').classList.add('hidden');byId('feedback').classList.add('hidden');selectedAssessment=null;resetParticipant();
  status('Conferindo respostas da avaliação...');
  try{
   const assessment=await client.from('map_avaliacoes')
@@ -281,6 +372,7 @@ async function loadResult(assessmentId,companyId){
     status('Avaliação ainda não possui 32 respostas válidas. Relatório indisponível nesta etapa.','error');return;
   }
   const resultado=window.MAP360Motor.calcular(respostas);
+  participantResult=resultado;
   window.MAP360Analitico.render(byId('report'),{calculo:resultado,respostas});
   const details=document.createElement('p');details.className='map-analytic-kicker';
   details.textContent='Participante: '+(selected.participante_nome||'Não informado')+' · Finalidade: '+(selected.finalidade||'—')+' · Registro: '+new Date(selected.criado_em).toLocaleDateString('pt-BR')+' · Documento experimental para devolutiva orientada.';
@@ -296,7 +388,7 @@ async function loadResult(assessmentId,companyId){
 }
 byId('empresa').addEventListener('change',loadCompany);
 byId('refresh').addEventListener('click',init);
-byId('print').addEventListener('click',()=>{syncFeedbackPrint();window.print();});
+byId('print').addEventListener('click',()=>{document.body.classList.remove('print-participant');syncFeedbackPrint();window.print();});
 byId('logout').addEventListener('click',async()=>{if(client)await client.auth.signOut();location.replace('login.html');});
 init();
 </script></body></html>
