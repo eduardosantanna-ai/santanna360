@@ -82,7 +82,7 @@ function diagnosticText(q, response) {
       analysis = 'A empresa atende parcialmente ao requisito deste item. Convém identificar quais práticas já existem, quais lacunas persistem e quais controles precisam ser padronizados.';
       break;
     case 'Não':
-      analysis = `${q.negative}. Convém avaliar o impacto dessa lacuna e definir a prioridade das medidas corretivas.`;
+      analysis = `${q.negative}. Recomenda-se avaliar o impacto dessa lacuna e definir a prioridade das medidas corretivas.`;
       break;
     case 'Não se aplica':
       analysis = 'Este requisito não se aplica à empresa, segundo a resposta registrada. Convém documentar a justificativa e reavaliar a classificação se houver mudanças no porte, nas atividades ou nas obrigações da empresa.';
@@ -96,7 +96,7 @@ function diagnosticText(q, response) {
     : ' Ainda não foram anexadas evidências específicas. A conclusão depende de validação documental e gerencial.';
   const followUp = response.answer === 'Não se aplica'
     ? ''
-    : ' Recomenda-se revisar este item na próxima avaliação e, quando necessário, registrar SWOT e plano 5W2H.';
+    : ' Na próxima avaliação, revise este item e, quando necessário, registre a análise SWOT e o plano 5W2H.';
   return analysis + evidence + followUp;
 }
 function editSwot(qid){if(!must())return;let existing=db.swots.find(x=>x.company===active&&x.question===qid);let q=QUESTIONS.find(x=>x.id===qid);let obj=existing||{strength:'',weakness:'',opportunity:'',threat:''};document.getElementById('main').innerHTML=topoPainel('Matriz SWOT',q?`${q.area} • ${q.text}`:'Análise estratégica da empresa')+`<div class="swot">${[['strength','Forças'],['weakness','Fraquezas'],['opportunity','Oportunidades'],['threat','Ameaças']].map(([k,l])=>`<div><label>${l}</label><textarea id="sw-${k}">${esc(obj[k])}</textarea></div>`).join('')}</div><div class="actions"><button class="primary" onclick="saveSwot('${qid||''}')">Salvar SWOT</button><button onclick="view('diagnostico')">Voltar</button></div>`}
