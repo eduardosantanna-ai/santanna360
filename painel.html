@@ -82,7 +82,7 @@ function diagnosticText(q, response) {
       analysis = 'A empresa atende parcialmente ao requisito deste item. Convém identificar quais práticas já existem, quais lacunas persistem e quais controles precisam ser padronizados.';
       break;
     case 'Não':
-      analysis = `${q.negative}. Recomenda-se avaliar o impacto dessa lacuna e definir a prioridade das medidas corretivas.`;
+      analysis = `${q.negative}. Recomenda-se avaliar o impacto da situação identificada e definir a prioridade das medidas corretivas.`;
       break;
     case 'Não se aplica':
       analysis = 'Este requisito não se aplica à empresa, segundo a resposta registrada. Convém documentar a justificativa e reavaliar a classificação se houver mudanças no porte, nas atividades ou nas obrigações da empresa.';
