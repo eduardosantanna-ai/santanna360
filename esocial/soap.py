@@ -21,9 +21,9 @@ def envelope(payload, operation, schema):
         import re
         if not re.fullmatch(r"[12]\.[23]\.[0-9]{19}",protocol or ""):
             raise ValueError("Restricted protocol required")
-    out=E.Element("{"+SOAP+"}Envelope",nsmap={"soap":SOAP})
+    out=E.Element("{"+SOAP+"}Envelope",nsmap={None:SOAP})
     body=E.SubElement(out,"{"+SOAP+"}Body")
-    wrapper=E.SubElement(body,"{"+ns+"}"+op,nsmap={"svc":ns})
+    wrapper=E.SubElement(body,"{"+ns+"}"+op,nsmap={None:ns})
     E.SubElement(wrapper,"{"+ns+"}"+arg).append(root)
     return E.tostring(out,encoding="UTF-8",xml_declaration=True),ns+"/Servico"+op+"/"+op
 # Verify signature after wrapping; transport and client certificate not configured here.
