@@ -12,13 +12,11 @@ def event(root):
     if len(nodes)!=1 or nodes[0].findtext("{"+V+"}ideEvento/{"+V+"}tpAmb")!="2":
         raise ValueError("Restricted S-2220 only")
     ident=nodes[0].get("Id")
-    if not ident or len(root.xpath(".//*[@Id=$ident]",ident=ident))!=1:
+    if not ident or len(root.xpath("descendant-or-self::*[@Id=$ident]",ident=ident))!=1:
         raise ValueError("Invalid or duplicate Id")
     return nodes[0]
 
 def verify(root, pem):
-    # Verify the standalone event, not the outer batch wrapper with its repeated Id.
-    root=parse(E.tostring(root))
     target=event(root)
     signatures=root.findall("{"+D+"}Signature")
     if len(signatures)!=1: raise ValueError("Expected one signature")
@@ -30,7 +28,7 @@ def verify(root, pem):
 def sign(data, blob, password, schema):
     root=parse(data)
     target=event(root)
-    if root.xpath("//*[local-name()='Signature']"): raise ValueError("Already signed")
+    if root.xpath("descendant-or-self::*[local-name()='Signature']"): raise ValueError("Already signed")
     key,cert,_=pkcs12.load_key_and_certificates(blob,password)
     if not isinstance(key,rsa.RSAPrivateKey) or cert is None: raise ValueError("RSA A1 required")
     now=datetime.now(timezone.utc)
