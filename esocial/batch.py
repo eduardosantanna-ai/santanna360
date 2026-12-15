@@ -32,7 +32,7 @@ def build_batch(data, transmitter_type, transmitter_number, schema):
     schema.assertValid(out)
     return E.tostring(out,encoding="UTF-8",xml_declaration=True)
 def build_query(protocol,schema):
-    if not re.fullmatch(r"[12]\.2\.[0-9]{19}",protocol): raise ValueError("Restricted protocol required")
+    if not re.fullmatch(r"[12]\.[23]\.[0-9]{19}",protocol): raise ValueError("Restricted protocol required")
     root=E.Element("{"+C+"}eSocial",nsmap={None:C})
     E.SubElement(E.SubElement(root,"{"+C+"}consultaLoteEventos"),"{"+C+"}protocoloEnvio").text=protocol
     schema.assertValid(root)
