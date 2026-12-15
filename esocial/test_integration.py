@@ -7,7 +7,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.serialization import pkcs12
 from lxml import etree as E
 from esocial.sign_event import sign, verify
-from esocial.batch import build_batch, parse, V, N
+from esocial.batch import build_batch, parse, V
+from esocial.soap import envelope
 
 class StructuralStub:
     """Not an official XSD: isolates signature and assembly behavior."""
@@ -28,6 +29,8 @@ class Integration(unittest.TestCase):
         batch=build_batch(signed,1,"00000000000000",StructuralStub())
         embedded=parse(batch).find(".//{"+V+"}eSocial")
         verify(embedded,pem)
+        request, _ = envelope(batch, "send", StructuralStub())
+        verify(parse(request).find(".//{" + V + "}eSocial"), pem)
         with self.assertRaises(ValueError):
             build_batch(data,1,"00000000000000",StructuralStub())
         with self.assertRaises(ValueError):
