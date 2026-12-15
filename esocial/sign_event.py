@@ -12,11 +12,13 @@ def event(root):
     if len(nodes)!=1 or nodes[0].findtext("{"+V+"}ideEvento/{"+V+"}tpAmb")!="2":
         raise ValueError("Restricted S-2220 only")
     ident=nodes[0].get("Id")
-    if not ident or len(root.xpath("//*[@Id=$ident]",ident=ident))!=1:
+    if not ident or len(root.xpath(".//*[@Id=$ident]",ident=ident))!=1:
         raise ValueError("Invalid or duplicate Id")
     return nodes[0]
 
 def verify(root, pem):
+    # Verify the standalone event, not the outer batch wrapper with its repeated Id.
+    root=parse(E.tostring(root))
     target=event(root)
     signatures=root.findall("{"+D+"}Signature")
     if len(signatures)!=1: raise ValueError("Expected one signature")
