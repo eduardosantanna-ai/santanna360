@@ -19,7 +19,7 @@ def envelope(payload, operation, schema):
     else:
         protocol=root.findtext(".//{"+payload_ns+"}protocoloEnvio")
         import re
-        if not re.fullmatch(r"[12]\.2\.[0-9]{19}",protocol or ""):
+        if not re.fullmatch(r"[12]\.[23]\.[0-9]{19}",protocol or ""):
             raise ValueError("Restricted protocol required")
     out=E.Element("{"+SOAP+"}Envelope",nsmap={"soap":SOAP})
     body=E.SubElement(out,"{"+SOAP+"}Body")
