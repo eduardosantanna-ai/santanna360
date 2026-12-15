@@ -1,8 +1,13 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Engenharia de Cargos 360° — Sant’Anna 360</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#132c3e;font:16px system-ui}header{background:#132c3e;color:white;padding:24px}header a{color:#e5c18a}main{max-width:1000px;margin:24px auto;padding:16px}section{background:white;border:1px solid #dce3e8;border-radius:12px;padding:24px;margin-bottom:18px}label{display:block;font-weight:600;margin:12px 0 5px}input,textarea,button{font:inherit}input:not([type=range]),textarea{width:100%;padding:10px;border:1px solid #aab6c0;border-radius:6px}button,.btn{display:inline-block;padding:12px 18px;border:0;border-radius:7px;background:#132c3e;color:white;cursor:pointer;text-decoration:none;margin:5px}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #b38a47;outline-offset:3px}.scale{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #eee}.scale span:last-child{text-align:right}.scale input{width:100%;accent-color:#b38a47}.scale strong{color:#76551e;display:block}small{display:block;color:#526575}.chart{max-width:540px;margin:auto}svg{width:100%;height:auto}.notice{background:#fff7e6;padding:14px;border-left:4px solid #b38a47} @media(max-width:600px){.scale{grid-template-columns:1fr 1fr}.scale input{grid-row:2;grid-column:1/3}.scale span:last-child{grid-column:2;grid-row:1}}@media print{header a,.actions,.notice{display:none}main{margin:0;padding:0}section{border:0}.scale{break-inside:avoid}body{background:white}input[type=range]{visibility:hidden}}
-.profiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.profile{border:1px solid #dce3e8;border-radius:10px;padding:12px}.profile input{width:100%;accent-color:#b38a47}.profile output{float:right;color:#76551e;font-weight:700}.evidence{background:#f3f5f7;border-radius:9px;padding:12px;margin:12px 0}@media(max-width:600px){.profiles{grid-template-columns:1fr}}</style></head><body><header><h1>Engenharia de Cargos 360°</h1><p>Sant’Anna 360 · Piloto de homologação</p><a href="map360-restrito.html">Voltar às avaliações MAP 360°</a></header><main><p class="notice">Piloto local: use somente cargos fictícios. O perfil requerido é gerado a partir das barras, não da descrição. Não há gravação no banco, vínculo automático com convites ou comparação de candidatos. As escalas descrevem preferências de trabalho desejadas, não competências medidas.</p><section><h2>1. Cadastro do cargo</h2><label for="cargo">Cargo</label><input id="cargo" maxlength="120" placeholder="Analista Administrativo II"><label for="salario">Salário de referência (R$)</label><input id="salario" type="number" min="0" step="0.01"><label for="descricao">Atividades e justificativa das exigências</label><textarea id="descricao" rows="4" maxlength="4000"></textarea></section><section><h2>2. Escolhas comportamentais requeridas</h2><p>Para cada par de características, posicione a barra para a esquerda ou direita, indicando a preferência exigida pelo cargo. O centro (50% / 50%) é neutro.</p><div id="scales"></div></section>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#132c3e;font:16px system-ui}header{background:#132c3e;color:white;padding:24px}header a{color:#e5c18a}main{max-width:1000px;margin:24px auto;padding:16px}section{background:white;border:1px solid #dce3e8;border-radius:12px;padding:24px;margin-bottom:18px}label{display:block;font-weight:600;margin:12px 0 5px}input,textarea,button{font:inherit}input:not([type=range]),textarea{width:100%;padding:10px;border:1px solid #aab6c0;border-radius:6px}button,.btn{display:inline-block;padding:12px 18px;border:0;border-radius:7px;background:#132c3e;color:white;cursor:pointer;text-decoration:none;margin:5px}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #b38a47;outline-offset:3px}.scale{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #eee}.scale span:last-child{text-align:right}.scale input{width:100%;accent-color:#b38a47}.scale strong{color:#76551e;display:block}small{display:block;color:#526575}.chart{max-width:540px;margin:auto}svg{width:100%;height:auto}.notice{background:#fff7e6;padding:14px;border-left:4px solid #b38a47} @media(max-width:600px){.scale{grid-template-columns:1fr 1fr}.scale input{grid-row:2;grid-column:1/3}.scale span:last-child{grid-column:2;grid-row:1}}@media print{header a,.actions,.notice,#cargos-salvos{display:none}main{margin:0;padding:0}section{border:0}.scale{break-inside:avoid}body{background:white}input[type=range]{visibility:hidden}}
+.profiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.profile{border:1px solid #dce3e8;border-radius:10px;padding:12px}.profile input{width:100%;accent-color:#b38a47}.profile output{float:right;color:#76551e;font-weight:700}.evidence{background:#f3f5f7;border-radius:9px;padding:12px;margin:12px 0}@media(max-width:600px){.profiles{grid-template-columns:1fr}}</style></head><body><header><h1>Engenharia de Cargos 360°</h1><p>Sant’Anna 360 · Piloto de homologação</p><a href="map360-restrito.html">Voltar às avaliações MAP 360°</a></header><main><p class="notice">Piloto local: use somente cargos fictícios. O perfil requerido é gerado a partir das barras, não da descrição. O cadastro é local ao navegador. Convites e avaliações continuam em módulos separados. As escalas descrevem preferências de trabalho desejadas, não competências medidas.</p><section id="cargos-salvos" aria-labelledby="cargos-titulo">
+  <h2 id="cargos-titulo">Cargos salvos</h2>
+  <p>Os cargos ficam guardados neste navegador.</p>
+  <div id="lista-cargos"></div>
+</section>
+<section><h2>1. Cadastro do cargo</h2><label for="cargo">Cargo</label><input id="cargo" maxlength="120" placeholder="Analista Administrativo II"><label for="salario">Salário de referência (R$)</label><input id="salario" type="number" min="0" step="0.01"><label for="descricao">Atividades e justificativa das exigências</label><textarea id="descricao" rows="4" maxlength="4000"></textarea></section><section><h2>2. Escolhas comportamentais requeridas</h2><p>Para cada par de características, posicione a barra para a esquerda ou direita, indicando a preferência exigida pelo cargo. O centro (50% / 50%) é neutro.</p><div id="scales"></div></section>
 <section id="resultado"><h2>3. Perfil requerido do cargo — resultado das escolhas</h2><p>Os percentuais abaixo são <strong>calculados automaticamente a partir das 20 barras acima</strong>; não precisam ser preenchidos separadamente.</p><div id="profileStatus" role="status" aria-live="polite"></div><div id="profiles" class="profiles"></div><div class="evidence"><strong>Como as escolhas contribuíram para o resultado</strong><div id="evidence"></div></div><small>Interpretação experimental das preferências exigidas para o cargo, com correspondências predefinidas aos quatro perfis MAP 360°. Não é resultado de avaliação de pessoas nem medida psicométrica validada. Revise a adequação das associações antes de uso decisório.</small></section>
-<section><h2>4. Radar das 20 tendências selecionadas</h2><p>O radar representa o polo direito de cada par (0–100%), enquanto o perfil requerido é calculado considerando <strong>ambos os polos</strong>.</p><div class="chart"><svg id="radar" viewBox="0 0 440 440" role="img" aria-label="Radar das vinte escalas"></svg></div><ol id="legend"></ol></section><section class="actions"><button id="reset">Neutralizar escalas</button><button id="export">Exportar configuração JSON</button><button id="print">Imprimir / PDF</button><a class="btn" href="map360-convites-homologacao.html">Abrir convites MAP 360°</a><small>O convite deve ser preparado e revisado no módulo existente; o cargo ainda não será vinculado automaticamente.</small></section></main><script>
+<section><h2>4. Radar das 20 tendências selecionadas</h2><p>O radar representa o polo direito de cada par (0–100%), enquanto o perfil requerido é calculado considerando <strong>ambos os polos</strong>.</p><div class="chart"><svg id="radar" viewBox="0 0 440 440" role="img" aria-label="Radar das vinte escalas"></svg></div><ol id="legend"></ol></section><section class="actions"><button id="salvar-cargo">Salvar cargo</button><button id="novo-cargo">Novo cargo</button><div id="cargo-status" role="status"></div><button id="reset">Neutralizar escalas</button><button id="export">Exportar configuração JSON</button><button id="print">Imprimir / PDF</button><a class="btn" href="map360-convites-homologacao.html">Abrir convites MAP 360°</a><small>O convite deve ser preparado e revisado no módulo existente; o cargo ainda não será vinculado automaticamente.</small></section></main><script>
 'use strict';
 const pairs=[['Análise de informações','Comunicação de ideias'],['Reflexão individual','Interação social'],['Comunicação reservada','Comunicação expansiva'],['Atenção aos detalhes','Visão abrangente'],['Precisão na execução','Agilidade na execução'],['Decisão cautelosa','Decisão rápida'],['Estilo conciliador','Estilo assertivo'],['Trabalho sequencial','Atividades simultâneas'],['Processos conhecidos','Novos desafios'],['Regularidade','Flexibilidade'],['Estilo consultivo','Estilo diretivo'],['Ritmo constante','Ritmo dinâmico'],['Planejamento prévio','Execução imediata'],['Atuação independente','Atuação colaborativa'],['Procedimentos definidos','Liberdade de execução'],['Continuidade','Inovação'],['Escuta ativa','Expressão de ideias'],['Prevenção de riscos','Exploração de oportunidades'],['Orientação a processos','Orientação a resultados'],['Foco na tarefa','Foco no relacionamento']];
 const vals=pairs.map(()=>50),by=id=>document.getElementById(id),rows=[];
@@ -64,4 +69,132 @@ function drawProfile(){
  });
 }
 by('reset').onclick=()=>{vals.fill(50);draw();drawProfile()};by('print').onclick=()=>window.print();by('export').onclick=()=>{const cargo=by('cargo').value.trim(),salary=by('salario').value;if(!cargo||!salary||!by('salario').checkValidity()){alert('Informe cargo e salário válido.');return}const data={versao:'piloto-3',cargo,salario:Number(salary),descricao:by('descricao').value,perfilRequerido:{acao:requirement.values[0],conexao:requirement.values[1],estrutura:requirement.values[2],constancia:requirement.values[3],calculadoDasEscalas:true,metodo:'intensidade de afastamento do centro e associação de cada polo ao perfil',sinais:requirement.signals},escalas:pairs.map((p,i)=>({esquerda:p[0],direita:p[1],valorDireita:vals[i]}))};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=elem('a');a.href=u;a.download='engenharia-cargo.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};draw();drawProfile();
+
+const cargoStorageKey = 'santanna360.engenharia-cargos.v1';
+let cargoEmEdicao = null;
+
+function lerCargos() {
+ const stored = localStorage.getItem(cargoStorageKey);
+ const cargos = stored === null ? [] : JSON.parse(stored);
+ if (!Array.isArray(cargos)) throw new Error('Cadastro local inválido.');
+ return cargos;
+}
+
+function cargoStatus(message) {
+ by('cargo-status').textContent = message;
+}
+
+function renderCargos(cargos) {
+ const list = by('lista-cargos');
+ list.replaceChildren();
+ if (!cargos.length) {
+  list.append(elem('p', 'Nenhum cargo salvo.'));
+  return;
+ }
+ const items = elem('ul');
+ cargos.forEach(record => {
+  const item = elem('li');
+  const edit = elem('button', 'Editar');
+  const remove = elem('button', 'Excluir');
+  edit.setAttribute('aria-label', 'Editar ' + record.cargo);
+  remove.setAttribute('aria-label', 'Excluir ' + record.cargo);
+  edit.onclick = () => abrirCargo(record.id);
+  remove.onclick = () => excluirCargo(record.id);
+  item.append(elem('strong', record.cargo), edit, remove);
+  items.append(item);
+ });
+ list.append(items);
+}
+
+function preencherCargo(record) {
+ cargoEmEdicao = record?.id ?? null;
+ by('cargo').value = record?.cargo ?? '';
+ by('salario').value = record?.salario ?? '';
+ by('descricao').value = record?.descricao ?? '';
+ vals.splice(0, vals.length, ...(record?.escalas ?? pairs.map(() => 50)));
+ by('salvar-cargo').textContent = record ? 'Salvar alterações' : 'Salvar cargo';
+ draw();
+ drawProfile();
+ by('cargo').focus();
+}
+
+function abrirCargo(id) {
+ try {
+  const record = lerCargos().find(item => item.id === id);
+  if (!record) {
+   cargoStatus('Este cargo já foi excluído.');
+   renderCargos(lerCargos());
+   return;
+  }
+  preencherCargo(record);
+  cargoStatus('Editando ' + record.cargo + '.');
+ } catch {
+  cargoStatus('Não foi possível carregar o cargo salvo.');
+ }
+}
+
+function excluirCargo(id) {
+ try {
+  const cargos = lerCargos();
+  const record = cargos.find(item => item.id === id);
+  if (!record || !window.confirm('Excluir o cargo “' + record.cargo + '”?')) return;
+  const remaining = lerCargos().filter(item => item.id !== id);
+  localStorage.setItem(cargoStorageKey, JSON.stringify(remaining));
+  if (cargoEmEdicao === id) preencherCargo(null);
+  renderCargos(remaining);
+  cargoStatus('Cargo excluído.');
+ } catch {
+  cargoStatus('Não foi possível excluir o cargo.');
+ }
+}
+
+by('salvar-cargo').onclick = () => {
+ const cargo = by('cargo').value.trim();
+ const salario = by('salario');
+ if (!cargo) {
+  cargoStatus('Informe o nome do cargo.');
+  by('cargo').focus();
+  return;
+ }
+ if (!salario.reportValidity()) return;
+ try {
+  const cargos = lerCargos();
+  const index = cargos.findIndex(item => item.id === cargoEmEdicao);
+  if (cargoEmEdicao && index === -1) {
+   cargoStatus('Este cargo foi excluído. Use Novo cargo para iniciar outro cadastro.');
+   return;
+  }
+  const record = {
+   id: cargoEmEdicao ?? crypto.randomUUID(),
+   cargo,
+   salario: salario.value,
+   descricao: by('descricao').value,
+   escalas: vals.slice()
+  };
+  if (index === -1) cargos.push(record);
+  else cargos[index] = record;
+  localStorage.setItem(cargoStorageKey, JSON.stringify(cargos));
+  cargoEmEdicao = record.id;
+  by('salvar-cargo').textContent = 'Salvar alterações';
+  renderCargos(cargos);
+  cargoStatus('Cargo salvo.');
+ } catch {
+  cargoStatus('Não foi possível salvar o cargo neste navegador.');
+ }
+};
+by('novo-cargo').onclick = () => {
+ preencherCargo(null);
+ cargoStatus('');
+};
+function atualizarListaCargos() {
+ try {
+  renderCargos(lerCargos());
+ } catch {
+  by('lista-cargos').textContent = 'Não foi possível acessar os cargos salvos neste navegador.';
+ }
+}
+window.addEventListener('storage', event => {
+ if (event.key === cargoStorageKey || event.key === null) atualizarListaCargos();
+});
+atualizarListaCargos();
 </script></body></html>
