@@ -1,0 +1,88 @@
+import {renderHistory} from './history.js';
+const $=id=>document.getElementById(id);
+const base='https://reqquwehcizyzzkorhjm.supabase.co';
+let token=null,key=null;
+async function request(path,options={}){
+ const response=await fetch(base+path,{...options,headers:{apikey:key,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...options.headers}});
+ if(!response.ok)throw new Error('Request failed');
+ return response.status===204?null:response.json();
+}
+function publicKey(value){
+ if(value.startsWith('sb_publishable_'))return true;
+ try{return JSON.parse(atob(value.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='anon';}catch{return false;}
+}
+async function history(){
+ const id=$('company').value,version=generation;
+ const client={from:table=>({select:fields=>({eq:(column,value)=>({order:()=>({limit:async n=>{
+ try{return {data:await request('/rest/v1/'+table+'?select='+encodeURIComponent(fields)+'&'+column+'=eq.'+encodeURIComponent(value)+'&order=criado_em.desc&limit='+n)};
+ }catch{return {error:true};}
+}})})})})};
+ const target=document.createElement('div');
+ await renderHistory(client,id,target);
+ if(version===generation&&token&&$('company').value===id)$('history').replaceChildren(target);
+}
+$('auth').addEventListener('submit',async e=>{
+ e.preventDefault();$('status').textContent='';
+ try{
+ key=$('key').value.trim();if(!publicKey(key))throw new Error();
+ const session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});
+ token=session.access_token;
+ const user=await request('/auth/v1/user');
+ const memberships=await request('/rest/v1/usuarios_empresas?select=empresa_id&ativo=eq.true&usuario_id=eq.'+encodeURIComponent(user.id));
+ const allowed=new Set(memberships.map(m=>m.empresa_id));
+ const companies=(await request('/rest/v1/empresas?select=id,razao_social&ativo=eq.true&order=razao_social')).filter(c=>allowed.has(c.id));
+ $('company').replaceChildren();
+ for(const c of companies){const o=document.createElement('option');o.value=c.id;o.textContent=c.razao_social;$('company').append(o);}
+ $('login').hidden=true;$('panel').hidden=false;clean();await Promise.all([history(),drafts()]);
+ }catch{token=null;key=null;$('panel').hidden=true;$('login').hidden=false;$('company').replaceChildren();$('history').replaceChildren();$('status').textContent='Não foi possível autenticar ou consultar empresas.';}
+ finally{$('password').value='';}
+});
+$('company').addEventListener('change',()=>{clean();history();drafts()});
+$('logout').addEventListener('click',async()=>{try{await request('/auth/v1/logout',{method:'POST'});}catch{}finally{clean();token=null;key=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('key').value='';}});
+
+function xmlTeste(row){
+ const {matricula,tipo,data_aso,resultado,data_exame,id,criado_em}=row;
+ if(!/^TESTE-[0-9]{1,10}$/.test(matricula)||![0,1,2,3,4,9].includes(tipo)||
+    ![1,2].includes(resultado)||![data_aso,data_exame].every(d=>/^\d{4}-\d\d-\d\d$/.test(d))||
+    data_exame>data_aso||!Number.isSafeInteger(id)||id<1||id>99999)throw Error();
+ const stamp=new Date(criado_em).toISOString().slice(0,19).replace(/\D/g,'');
+ const ident='ID1'+'0'.repeat(14)+stamp+String(id).padStart(5,'0');
+ return `<eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtMonit/v_S_01_03_00"><evtMonit Id="${ident}"><ideEvento><indRetif>1</indRetif><tpAmb>2</tpAmb><procEmi>1</procEmi><verProc>1.0</verProc></ideEvento><ideEmpregador><tpInsc>1</tpInsc><nrInsc>00000000</nrInsc></ideEmpregador><ideVinculo><cpfTrab>00000000000</cpfTrab><matricula>${matricula}</matricula></ideVinculo><exMedOcup><tpExameOcup>${tipo}</tpExameOcup><aso><dtAso>${data_aso}</dtAso><resAso>${resultado}</resAso><exame><dtExm>${data_exame}</dtExm><procRealizado>0295</procRealizado></exame><medico><nmMed>Medico Ficticio</nmMed><nrCRM>12345</nrCRM><ufCRM>ES</ufCRM></medico></aso></exMedOcup></evtMonit></eSocial>`;
+}
+let generation=0;
+function clean(){
+ generation++;$('aso').reset();$('rascunhos').replaceChildren();$('aviso').textContent='';$('history').replaceChildren();
+}
+async function drafts(){
+ const epoch=generation,company=$('company').value;
+ if(!token||!company)return;
+ try{
+ const list=await request('/rest/v1/sst_aso_piloto?empresa_id=eq.'+encodeURIComponent(company)+'&order=id.desc&limit=50');
+ if(epoch!==generation)return;
+ $('rascunhos').replaceChildren();
+ for(const row of list){
+ const b=document.createElement('button');
+ b.textContent='Baixar XML de teste · '+row.matricula+' · '+row.data_aso;
+ b.onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([xmlTeste(row)],{type:'application/xml'}));
+ a.download='S2220-teste-'+row.id+'.xml';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ };
+ $('rascunhos').append(b,document.createElement('br'));
+ }
+ }catch{if(epoch===generation)$('aviso').textContent='Não foi possível consultar os ASOs.';}
+}
+$('aso').onsubmit=async e=>{
+ e.preventDefault();
+ const epoch=generation,form=e.target,b=form.querySelector('button');
+ const row=Object.fromEntries(new FormData(form));row.empresa_id=$('company').value;
+ if(!token||!row.empresa_id)return;
+ if(row.data_exame>row.data_aso){$('aviso').textContent='O exame deve ocorrer até a data do ASO.';return;}
+ b.disabled=true;
+ try{
+ await request('/rest/v1/sst_aso_piloto',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});
+ if(epoch!==generation)return;
+ form.reset();$('aviso').textContent='ASO salvo em homologação.';await drafts();
+ }catch{if(epoch===generation)$('aviso').textContent='ASO não confirmado. Confira datas, acesso e duplicidade.';}
+ finally{b.disabled=false;}
+};
