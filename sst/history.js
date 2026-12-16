@@ -6,10 +6,15 @@ export async function renderHistory(client, companyId, container) {
     return;
   }
   const {data,error}=await client.from("esocial_sst_homologacao")
-    .select("evento,status,protocolo,recibo,criado_em")
+    .select("empresa_id,ambiente,evento,status,protocolo,recibo,criado_em")
     .eq("empresa_id",companyId).order("criado_em",{ascending:false}).limit(100);
   if(error){container.textContent="Não foi possível consultar o histórico.";return;}
-  if(!data?.length){container.textContent="Nenhum evento disponível para esta empresa.";return;}
+  if(!Array.isArray(data)||data.some(item=>item?.empresa_id!==companyId ||
+      item.ambiente!==2 || item.evento!=="S-2220")){
+    container.textContent="Histórico ocultado por divergência de empresa, ambiente ou evento.";
+    return;
+  }
+  if(!data.length){container.textContent="Nenhum evento disponível para esta empresa.";return;}
   const table=document.createElement("table");
   const head=table.createTHead().insertRow();
   for(const label of ["Evento","Status","Protocolo","Recibo","Data"]){
@@ -19,7 +24,8 @@ export async function renderHistory(client, companyId, container) {
   for(const item of data){
     const row=body.insertRow();
     for(const key of ["evento","status","protocolo","recibo","criado_em"]){
-      row.insertCell().textContent=String(item[key]??"—");
+      const pending=key==="status" && item.status==="processado" && !String(item.recibo??"").trim();
+      row.insertCell().textContent=pending?"Processado sem recibo confirmado":String(item[key]??"—");
     }
   }
   container.replaceChildren(table);
