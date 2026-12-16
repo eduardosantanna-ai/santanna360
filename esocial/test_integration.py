@@ -24,6 +24,11 @@ class Integration(unittest.TestCase):
         blob=pkcs12.serialize_key_and_certificates(b"test",key,cert,None,serialization.BestAvailableEncryption(b"test-password"))
         pem=cert.public_bytes(serialization.Encoding.PEM)
         data=f'<eSocial xmlns="{V}"><evtMonit Id="TEST"><ideEvento><tpAmb>2</tpAmb></ideEvento><ideEmpregador><tpInsc>1</tpInsc><nrInsc>00000000</nrInsc></ideEmpregador></evtMonit></eSocial>'.encode()
+        from esocial.prepare import prepare
+        from esocial.soap import SOAP
+        body, action = prepare(data,blob,b"test-password",1,"00000000000000",StructuralStub(),StructuralStub())
+        self.assertEqual(parse(body).tag,"{"+SOAP+"}Envelope")
+        self.assertTrue(action.endswith("/EnviarLoteEventos"))
         signed=sign(data,blob,b"test-password",StructuralStub())
         verify(parse(signed),pem)
         batch=build_batch(signed,1,"00000000000000",StructuralStub())
