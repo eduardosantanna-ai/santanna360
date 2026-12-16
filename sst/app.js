@@ -23,22 +23,32 @@ async function history(){
 }
 $('auth').addEventListener('submit',async e=>{
  e.preventDefault();$('status').textContent='';
+ const submit=e.target.querySelector('button');if(submit.disabled)return;submit.disabled=true;
  try{
  key=$('key').value.trim();if(!publicKey(key))throw new Error();
  const session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});
  token=session.access_token;
  const user=await request('/auth/v1/user');
  const memberships=await request('/rest/v1/usuarios_empresas?select=empresa_id&ativo=eq.true&usuario_id=eq.'+encodeURIComponent(user.id));
- const allowed=new Set(memberships.map(m=>m.empresa_id));
+ const grants=await request('/rest/v1/sst_permissoes_piloto?select=empresa_id');
+ const authorized=new Set(grants.map(g=>g.empresa_id));
+ const allowed=new Set(memberships.map(m=>m.empresa_id).filter(id=>authorized.has(id)));
  const companies=(await request('/rest/v1/empresas?select=id,razao_social&ativo=eq.true&order=razao_social')).filter(c=>allowed.has(c.id));
+ if(!companies.length){
+ const previous=token,publicKeyUsed=key;
+ token=null;key=null;clean();
+ $('status').textContent='Sua conta não tem empresa ativa com permissão para o piloto SST.';
+ fetch(base+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:publicKeyUsed,Authorization:'Bearer '+previous}}).catch(()=>{});
+ return;
+ }
  $('company').replaceChildren();
  for(const c of companies){const o=document.createElement('option');o.value=c.id;o.textContent=c.razao_social;$('company').append(o);}
  $('login').hidden=true;$('panel').hidden=false;clean();await Promise.all([history(),drafts()]);
  }catch{token=null;key=null;$('panel').hidden=true;$('login').hidden=false;$('company').replaceChildren();$('history').replaceChildren();$('status').textContent='Não foi possível autenticar ou consultar empresas.';}
- finally{$('password').value='';}
+ finally{$('password').value='';submit.disabled=false;}
 });
 $('company').addEventListener('change',()=>{clean();history();drafts()});
-$('logout').addEventListener('click',async()=>{try{await request('/auth/v1/logout',{method:'POST'});}catch{}finally{clean();token=null;key=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('key').value='';}});
+$('logout').addEventListener('click',async()=>{try{await request('/auth/v1/logout?scope=local',{method:'POST'});}catch{}finally{clean();token=null;key=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('key').value='';}});
 
 function xmlTeste(row){
  const {matricula,tipo,data_aso,resultado,data_exame,id,criado_em}=row;
