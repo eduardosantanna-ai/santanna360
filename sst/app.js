@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const base='https://reqquwehcizyzzkorhjm.supabase.co';
 const key='sb_publishable_6yLpz6EpX1HXpjm54phZDg_o2paEzNA';
 let token=null;
+$('modo').textContent=document.documentElement.dataset.worker==='local'?'XML de teste gerado pelo serviço local.':'XML de teste gerado no navegador com identificadores zerados.';
 async function request(path,options={}){
  const response=await fetch(base+path,{...options,headers:{apikey:key,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...options.headers}});
  if(!response.ok)throw new Error('Request failed');
@@ -68,14 +69,21 @@ function xmlTeste(row){
 }
 let generation=0;
 function clean(){
- generation++;$('aso').reset();$('rascunhos').replaceChildren();$('aviso').textContent='';$('history').replaceChildren();
+ generation++;$('aso').hidden=true;$('acesso').textContent='';$('aso').reset();$('rascunhos').replaceChildren();$('aviso').textContent='';$('history').replaceChildren();
 }
 async function drafts(){
  const epoch=generation,company=$('company').value;
  if(!token||!company)return;
+ $('acesso').textContent='Verificando o acesso ao SST…';
  try{
+ const grants=await request('/rest/v1/sst_permissoes_piloto?select=empresa_id&empresa_id=eq.'+encodeURIComponent(company));
+ if(epoch!==generation)return;
+ if(!grants.some(g=>g.empresa_id===company))throw Error();
  const list=await request('/rest/v1/sst_aso_piloto?empresa_id=eq.'+encodeURIComponent(company)+'&order=id.desc&limit=50');
  if(epoch!==generation)return;
+ if(!Array.isArray(list)||list.some(r=>r.empresa_id!==company))throw Error();
+ $('aso').hidden=false;
+ $('acesso').textContent='Acesso SST confirmado · '+$('company').selectedOptions[0].textContent;
  $('rascunhos').replaceChildren();
  for(const row of list){
  const b=document.createElement('button');
@@ -97,7 +105,10 @@ async function drafts(){
  };
  $('rascunhos').append(b,document.createElement('br'));
  }
- }catch{if(epoch===generation)$('aviso').textContent='Não foi possível consultar os ASOs.';}
+ }catch{if(epoch===generation){
+ clean();$('acesso').textContent='Acesso SST não confirmado. Verifique a conexão ou a permissão da empresa.';
+ $('aso').hidden=true;
+ }}
 }
 $('aso').onsubmit=async e=>{
  e.preventDefault();
