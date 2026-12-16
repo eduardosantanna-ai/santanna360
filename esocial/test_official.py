@@ -29,6 +29,12 @@ class OfficialIntegration(unittest.TestCase):
         event_schema.assertValid(embedded)
         verify(embedded,pem)
         batch_schema.assertValid(parse(batch))
+        from esocial.prepare import prepare
+        body, action = prepare(data,blob,b"test-password",1,"00000000000000",event_schema,batch_schema)
+        embedded=parse(body).find(".//{"+V+"}eSocial")
+        event_schema.assertValid(embedded)
+        verify(embedded,pem)
+        self.assertTrue(action.endswith("/EnviarLoteEventos"))
 
 if __name__=="__main__":
     unittest.main()
