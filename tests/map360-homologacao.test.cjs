@@ -115,7 +115,12 @@ async function main() {
   MAP360Analitico.render(report, {calculo:MAP360Motor.calcular(answers),respostas:answers});
   const headings = [...report.querySelectorAll('.map-analytic-section > h2')]
     .map(heading => heading.textContent.split(' ')[0]);
-  assert.deepEqual(headings, ['1.','2.','3.','4.1','4.2','4.3','4.4','5.','6.','7.','8.','9.','10.']);
+  assert.deepEqual(headings, ['1.','2.','3.','4.1','4.2','4.3','4.4','5.','6.','7.','7.1','8.','9.','10.']);
+  const executive = [...report.querySelectorAll('.map-analytic-section > h2')]
+    .find(heading => heading.textContent.startsWith('7.1 '));
+  assert.equal(executive.textContent, '7.1 Devolutiva executiva individualizada');
+  assert.ok(executive.parentElement.textContent.includes('Potencial contribuição a explorar:'));
+  assert.ok(executive.parentElement.textContent.includes('Ponto de desenvolvimento a discutir:'));
   for (const name of ['Constância','Ação','Estrutura','Conexão','Plano de Desenvolvimento Individual','devolutiva']) {
     assert.ok(report.textContent.includes(name), name);
   }
