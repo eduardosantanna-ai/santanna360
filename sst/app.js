@@ -1,15 +1,12 @@
 import {renderHistory} from './history.js';
 const $=id=>document.getElementById(id);
 const base='https://reqquwehcizyzzkorhjm.supabase.co';
-let token=null,key=null;
+const key='sb_publishable_6yLpz6EpX1HXpjm54phZDg_o2paEzNA';
+let token=null;
 async function request(path,options={}){
  const response=await fetch(base+path,{...options,headers:{apikey:key,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...options.headers}});
  if(!response.ok)throw new Error('Request failed');
  return response.status===204?null:response.json();
-}
-function publicKey(value){
- if(value.startsWith('sb_publishable_'))return true;
- try{return JSON.parse(atob(value.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='anon';}catch{return false;}
 }
 async function history(){
  const id=$('company').value,version=generation;
@@ -23,10 +20,15 @@ async function history(){
 }
 $('auth').addEventListener('submit',async e=>{
  e.preventDefault();$('status').textContent='';
- const submit=e.target.querySelector('button');if(submit.disabled)return;submit.disabled=true;
+ await entrar(()=>request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})}));
+});
+function bloquear(b){$('auth').querySelector('button').disabled=b;$('magic').disabled=b;}
+async function entrar(login){
+ if($('magic').disabled)return;
+ bloquear(true);
  try{
- key=$('key').value.trim();if(!publicKey(key))throw new Error();
- const session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});
+ const session=await login();
+ if(!session.access_token)throw Error();
  token=session.access_token;
  const user=await request('/auth/v1/user');
  const memberships=await request('/rest/v1/usuarios_empresas?select=empresa_id&ativo=eq.true&usuario_id=eq.'+encodeURIComponent(user.id));
@@ -36,7 +38,7 @@ $('auth').addEventListener('submit',async e=>{
  const companies=(await request('/rest/v1/empresas?select=id,razao_social&ativo=eq.true&order=razao_social')).filter(c=>allowed.has(c.id));
  if(!companies.length){
  const previous=token,publicKeyUsed=key;
- token=null;key=null;clean();
+ token=null;clean();
  $('status').textContent='Sua conta não tem empresa ativa com permissão para o piloto SST.';
  fetch(base+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:publicKeyUsed,Authorization:'Bearer '+previous}}).catch(()=>{});
  return;
@@ -44,11 +46,11 @@ $('auth').addEventListener('submit',async e=>{
  $('company').replaceChildren();
  for(const c of companies){const o=document.createElement('option');o.value=c.id;o.textContent=c.razao_social;$('company').append(o);}
  $('login').hidden=true;$('panel').hidden=false;clean();await Promise.all([history(),drafts()]);
- }catch{token=null;key=null;$('panel').hidden=true;$('login').hidden=false;$('company').replaceChildren();$('history').replaceChildren();$('status').textContent='Não foi possível autenticar ou consultar empresas.';}
- finally{$('password').value='';submit.disabled=false;}
-});
+ }catch{token=null;$('panel').hidden=true;$('login').hidden=false;$('company').replaceChildren();$('history').replaceChildren();$('status').textContent='Não foi possível autenticar ou consultar empresas.';}
+ finally{$('password').value='';bloquear(false);}
+}
 $('company').addEventListener('change',()=>{clean();history();drafts()});
-$('logout').addEventListener('click',async()=>{try{await request('/auth/v1/logout?scope=local',{method:'POST'});}catch{}finally{clean();token=null;key=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('key').value='';}});
+$('logout').addEventListener('click',async()=>{try{await request('/auth/v1/logout?scope=local',{method:'POST'});}catch{}finally{clean();token=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('email').value='';}});
 
 function xmlTeste(row){
  const {matricula,tipo,data_aso,resultado,data_exame,id,criado_em}=row;
@@ -114,3 +116,37 @@ $('aso').onsubmit=async e=>{
  }catch{if(epoch===generation)$('aviso').textContent='ASO não confirmado. Confira datas, acesso e duplicidade.';}
  finally{b.disabled=false;}
 };
+
+const storageKey='sst-homologacao-pkce';
+function encodeUrl(bytes){
+ return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+$('magic').onclick=async()=>{
+ if(!$('email').reportValidity())return;
+ bloquear(true);$('password').value='';
+ try{
+ const verifier=encodeUrl(crypto.getRandomValues(new Uint8Array(48)));
+ const challenge=encodeUrl(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+ const callback=location.origin+location.pathname;
+ localStorage.setItem(storageKey,JSON.stringify({verifier,at:Date.now()}));
+ await request('/auth/v1/otp?redirect_to='+encodeURIComponent(callback),{method:'POST',body:JSON.stringify({
+ email:$('email').value.trim(),create_user:false,code_challenge:challenge,code_challenge_method:'s256'
+ })});
+ $('status').textContent='Solicitação recebida. Confira o e-mail e abra o link mais recente neste navegador.';
+ }catch{$('status').textContent='Não foi possível solicitar o link. Confira a conexão e aguarde antes de tentar novamente.';}
+ finally{bloquear(false);}
+};
+async function retorno(){
+ const params=new URLSearchParams(location.search);
+ const code=params.get('code');
+ if(!code&&!params.has('error')&&!location.hash)return;
+ window.history.replaceState(null,'',location.pathname);
+ let state;
+ try{state=JSON.parse(localStorage.getItem(storageKey));}catch{}
+ if(!code||!state||!state.verifier||Date.now()-state.at>3600000){
+ $('status').textContent='Link inválido ou aberto em outro navegador. Solicite um novo link neste dispositivo.';return;
+ }
+ localStorage.removeItem(storageKey);
+ await entrar(()=>request('/auth/v1/token?grant_type=pkce',{method:'POST',body:JSON.stringify({auth_code:code,code_verifier:state.verifier})}));
+}
+retorno();
