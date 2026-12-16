@@ -45,9 +45,14 @@ function xmlTeste(row){
  if(!/^TESTE-[0-9]{1,10}$/.test(matricula)||![0,1,2,3,4,9].includes(tipo)||
     ![1,2].includes(resultado)||![data_aso,data_exame].every(d=>/^\d{4}-\d\d-\d\d$/.test(d))||
     data_exame>data_aso||!Number.isSafeInteger(id)||id<1||id>99999)throw Error();
+ let extra='';
+ if(row.data_0281||row.ordem_0281){
+ if(![1,2].includes(row.ordem_0281)||!/^\d{4}-\d\d-\d\d$/.test(row.data_0281)||row.data_0281>data_aso)throw Error();
+ extra=`<exame><dtExm>${row.data_0281}</dtExm><procRealizado>0281</procRealizado><ordExame>${row.ordem_0281}</ordExame></exame>`;
+ }
  const stamp=new Date(criado_em).toISOString().slice(0,19).replace(/\D/g,'');
  const ident='ID1'+'0'.repeat(14)+stamp+String(id).padStart(5,'0');
- return `<eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtMonit/v_S_01_03_00"><evtMonit Id="${ident}"><ideEvento><indRetif>1</indRetif><tpAmb>2</tpAmb><procEmi>1</procEmi><verProc>1.0</verProc></ideEvento><ideEmpregador><tpInsc>1</tpInsc><nrInsc>00000000</nrInsc></ideEmpregador><ideVinculo><cpfTrab>00000000000</cpfTrab><matricula>${matricula}</matricula></ideVinculo><exMedOcup><tpExameOcup>${tipo}</tpExameOcup><aso><dtAso>${data_aso}</dtAso><resAso>${resultado}</resAso><exame><dtExm>${data_exame}</dtExm><procRealizado>0295</procRealizado></exame><medico><nmMed>Medico Ficticio</nmMed><nrCRM>12345</nrCRM><ufCRM>ES</ufCRM></medico></aso></exMedOcup></evtMonit></eSocial>`;
+ return `<eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtMonit/v_S_01_03_00"><evtMonit Id="${ident}"><ideEvento><indRetif>1</indRetif><tpAmb>2</tpAmb><procEmi>1</procEmi><verProc>1.0</verProc></ideEvento><ideEmpregador><tpInsc>1</tpInsc><nrInsc>00000000</nrInsc></ideEmpregador><ideVinculo><cpfTrab>00000000000</cpfTrab><matricula>${matricula}</matricula></ideVinculo><exMedOcup><tpExameOcup>${tipo}</tpExameOcup><aso><dtAso>${data_aso}</dtAso><resAso>${resultado}</resAso><exame><dtExm>${data_exame}</dtExm><procRealizado>0295</procRealizado></exame>${extra}<medico><nmMed>Medico Ficticio</nmMed><nrCRM>12345</nrCRM><ufCRM>ES</ufCRM></medico></aso></exMedOcup></evtMonit></eSocial>`;
 }
 let generation=0;
 function clean(){
@@ -63,10 +68,20 @@ async function drafts(){
  for(const row of list){
  const b=document.createElement('button');
  b.textContent='Baixar XML de teste · '+row.matricula+' · '+row.data_aso;
- b.onclick=()=>{
+ b.onclick=async()=>{
+ try{
+ let blob;
+ if(document.documentElement.dataset.worker==='local'){
+ const fields=['id','criado_em','matricula','tipo','data_aso','resultado','data_exame','data_0281','ordem_0281'];
+ const res=await fetch('/s2220',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(row,fields)});
+ if(!res.ok)throw Error();
+ blob=await res.blob();
+ }else blob=new Blob([xmlTeste(row)],{type:'application/xml'});
+ if(epoch!==generation)return;
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([xmlTeste(row)],{type:'application/xml'}));
+ a.href=URL.createObjectURL(blob);
  a.download='S2220-teste-'+row.id+'.xml';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ }catch{if(epoch===generation)$('aviso').textContent='Não foi possível gerar o XML. Confira o cadastro.';}
  };
  $('rascunhos').append(b,document.createElement('br'));
  }
@@ -77,6 +92,9 @@ $('aso').onsubmit=async e=>{
  const epoch=generation,form=e.target,b=form.querySelector('button');
  const row=Object.fromEntries(new FormData(form));row.empresa_id=$('company').value;
  if(!token||!row.empresa_id)return;
+ if(!row.ordem_0281&&!row.data_0281){delete row.ordem_0281;delete row.data_0281;}
+ else if(!row.ordem_0281||!row.data_0281||row.data_0281>row.data_aso){$('aviso').textContent='Informe ordem e data do exame complementar até a data do ASO.';return;}
+ else row.ordem_0281=Number(row.ordem_0281);
  if(row.data_exame>row.data_aso){$('aviso').textContent='O exame deve ocorrer até a data do ASO.';return;}
  b.disabled=true;
  try{

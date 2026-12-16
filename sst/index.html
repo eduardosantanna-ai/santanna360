@@ -10,6 +10,9 @@ body{font:16px system-ui;background:#f3f5f8;color:#17304a;margin:0}header{backgr
 <label>Tipo de exame<select name="tipo"><option value="0">Admissional</option><option value="1">Periódico</option><option value="2">Retorno ao trabalho</option><option value="3">Mudança de risco</option><option value="4">Monitoramento pontual</option><option value="9">Demissional</option></select></label>
 <label>Data do exame<input type="date" name="data_exame" min="2022-01-01" required></label>
 <label>Data do ASO<input type="date" name="data_aso" min="2022-01-01" required></label>
+<fieldset><legend>Exame complementar 0281 (opcional)</legend>
+<label>Ordem<select name="ordem_0281"><option value="">Sem exame complementar</option><option value="1">Inicial</option><option value="2">Sequencial</option></select></label>
+<label>Data do exame complementar<input type="date" min="2022-01-01" name="data_0281"></label></fieldset>
 <label>Resultado<select name="resultado"><option value="1">Apto</option><option value="2">Inapto</option></select></label>
 <button>Salvar ASO de teste</button></form><p id="aviso" role="status"></p><div id="rascunhos"></div>
 <h2>Histórico S-2220</h2><div id="history"></div><h2>Certificados e transmissão</h2><p>Serviço de transmissão ainda não habilitado.</p><button disabled>Transmitir evento</button></section><p id="status" role="status"></p></main>
