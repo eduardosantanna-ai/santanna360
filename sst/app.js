@@ -129,21 +129,35 @@ $('aso').onsubmit=async e=>{
 };
 
 const storageKey='sst-homologacao-pkce';
+function pending(){
+ try{return JSON.parse(localStorage.getItem(storageKey));}catch{return null;}
+}
+function statusLink(message){
+ $('status').textContent=message;
+ $('status').scrollIntoView({block:'nearest'});
+}
 function encodeUrl(bytes){
  return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 $('magic').onclick=async()=>{
  if(!$('email').reportValidity())return;
+ const previous=pending();
+ if(previous&&Date.now()-previous.at<65000){
+ statusLink('Já existe um pedido recente. Confira o Gmail antes de solicitar outro link.');return;
+ }
  bloquear(true);$('password').value='';
  try{
  const verifier=encodeUrl(crypto.getRandomValues(new Uint8Array(48)));
  const challenge=encodeUrl(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
  const callback=location.origin+location.pathname;
- localStorage.setItem(storageKey,JSON.stringify({verifier,at:Date.now()}));
+ const probe=storageKey+'-check';
+ localStorage.setItem(probe,'ok');
+ localStorage.removeItem(probe);
  await request('/auth/v1/otp?redirect_to='+encodeURIComponent(callback),{method:'POST',body:JSON.stringify({
  email:$('email').value.trim(),create_user:false,code_challenge:challenge,code_challenge_method:'s256'
  })});
- $('status').textContent='Solicitação recebida. Confira o e-mail e abra o link mais recente neste navegador.';
+ localStorage.setItem(storageKey,JSON.stringify({verifier,at:Date.now()}));
+ statusLink('Solicitação recebida. Abra o Gmail em outra aba deste navegador e clique uma vez em Sign in no e-mail mais recente.');
  }catch{$('status').textContent='Não foi possível solicitar o link. Confira a conexão e aguarde antes de tentar novamente.';}
  finally{bloquear(false);}
 };
@@ -151,13 +165,21 @@ async function retorno(){
  const params=new URLSearchParams(location.search);
  const code=params.get('code');
  if(!code&&!params.has('error')&&!location.hash)return;
+ const hash=new URLSearchParams(location.hash.slice(1));
  window.history.replaceState(null,'',location.pathname);
- let state;
- try{state=JSON.parse(localStorage.getItem(storageKey));}catch{}
- if(!code||!state||!state.verifier||Date.now()-state.at>3600000){
- $('status').textContent='Link inválido ou aberto em outro navegador. Solicite um novo link neste dispositivo.';return;
+ const state=pending();
+ const error=params.get('error_code')||hash.get('error_code');
+ if(error==='otp_expired'){
+ statusLink('O link expirou ou já foi usado. Solicite outro link e abra apenas a mensagem mais recente.');return;
+ }
+ if(!code){
+ statusLink('Retorno sem código de acesso. Confira se está usando o último e-mail e solicite um novo link.');return;
+ }
+ if(!state||!state.verifier||Date.now()-state.at>3600000){
+ statusLink('Link inválido nesta aba. Abra http://localhost:3000 no mesmo perfil em que usa o Gmail e solicite outro link.');return;
  }
  localStorage.removeItem(storageKey);
  await entrar(()=>request('/auth/v1/token?grant_type=pkce',{method:'POST',body:JSON.stringify({auth_code:code,code_verifier:state.verifier})}));
 }
 retorno();
+window.addEventListener('hashchange',retorno);
