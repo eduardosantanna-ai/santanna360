@@ -36,5 +36,22 @@ class Integration(unittest.TestCase):
         with self.assertRaises(ValueError):
             sign(data.replace(b"<tpAmb>2",b"<tpAmb>1"),blob,b"test-password",StructuralStub())
 
+    def test_protocol_boundaries(self):
+        from esocial.batch import build_query, C
+        from esocial.soap import envelope
+        schema=StructuralStub()
+        for provider in ("1","2"):
+            for environment in ("2","3"):
+                protocol=f"{provider}.{environment}."+"0"*19
+                payload=build_query(protocol,schema)
+                envelope(payload,"query",schema)
+        for protocol in ("", "1.1."+"0"*19, "1.2.123", "1.2."+"a"*19, "3.2."+"0"*19, "1.2."+"0"*20):
+            with self.subTest(protocol=protocol):
+                with self.assertRaises(ValueError):
+                    build_query(protocol,schema)
+                payload=f'<eSocial xmlns="{C}"><consultaLoteEventos><protocoloEnvio>{protocol}</protocoloEnvio></consultaLoteEventos></eSocial>'.encode()
+                with self.assertRaises(ValueError):
+                    envelope(payload,"query",schema)
+
 if __name__=="__main__":
     unittest.main()
