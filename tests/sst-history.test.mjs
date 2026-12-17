@@ -26,3 +26,5 @@ test('Mostra recibo da empresa',async()=>assert.match(await render([row]),/exemp
 test('Distingue recibo ausente',async()=>assert.match(await render([{...row,recibo:null}]),/sem recibo confirmado/));
 test('Erro de consulta',async()=>assert.match(await render([row],true),/Não foi possível/));
 test('Histórico vazio',async()=>assert.match(await render([]),/Nenhum evento/));
+
+test('Rascunho identificado sem envio',async()=>assert.match(await render([{...row,aso_id:21,status:'rascunho',recibo:null,protocolo:null}]),/21.*Rascunho.*sem envio/));
