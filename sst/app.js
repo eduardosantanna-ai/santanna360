@@ -123,7 +123,7 @@ $('aso').onsubmit=async e=>{
  try{
  await request('/rest/v1/sst_aso_piloto',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});
  if(epoch!==generation)return;
- form.reset();$('aviso').textContent='ASO salvo em homologação.';await drafts();
+ form.reset();$('aviso').textContent='ASO de teste salvo. Nenhum envio ao eSocial.';await Promise.allSettled([drafts(),history()]);
  }catch{if(epoch===generation)$('aviso').textContent='ASO não confirmado. Confira datas, acesso e duplicidade.';}
  finally{b.disabled=false;}
 };
