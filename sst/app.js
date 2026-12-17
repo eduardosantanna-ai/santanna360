@@ -9,15 +9,47 @@ async function request(path,options={}){
  if(!response.ok)throw new Error('Request failed');
  return response.status===204?null:response.json();
 }
+let historySeq=0;
+const refresh=document.createElement('button');
+refresh.type='button';
+refresh.id='refreshHistory';
+refresh.textContent='Atualizar histórico';
+const note=document.createElement('small');
+note.setAttribute('role','status');
+$('history').before(refresh,document.createElement('br'),note);
+async function allowedNow(company){
+ const grants=await request('/rest/v1/sst_permissoes_piloto?select=empresa_id&empresa_id=eq.'+encodeURIComponent(company),
+   {cache:'no-store',signal:AbortSignal.timeout(12000)});
+ return grants.some(g=>g.empresa_id===company);
+}
+function revokeView(){
+ clean();
+ $('acesso').textContent='Acesso SST não confirmado. Verifique a conexão ou a permissão e entre novamente.';
+}
 async function history(){
+ if(!token||!$('company').value||$('panel').hidden)return;
+ const seq=++historySeq;
+ refresh.disabled=true;
+ note.textContent='Consultando o histórico do portal…';
  const id=$('company').value,version=generation;
+ const current=()=>seq===historySeq&&version===generation&&token&&$('company').value===id;
+ try{
+  if(!await allowedNow(id))throw Error();
+ }catch{if(current())revokeView();return;}
+ if(!current())return;
+ let failed=false;
  const client={from:table=>({select:fields=>({eq:(column,value)=>({order:()=>({limit:async n=>{
- try{return {data:await request('/rest/v1/'+table+'?select='+encodeURIComponent(fields)+'&'+column+'=eq.'+encodeURIComponent(value)+'&order=criado_em.desc&limit='+n)};
- }catch{return {error:true};}
+ try{return {data:await request('/rest/v1/'+table+'?select='+encodeURIComponent(fields)+'&'+column+'=eq.'+encodeURIComponent(value)+'&order=criado_em.desc&limit='+n,{cache:'no-store',signal:AbortSignal.timeout(12000)})};
+ }catch{failed=true;return {error:true};}
 }})})})})};
  const target=document.createElement('div');
- await renderHistory(client,id,target);
- if(version===generation&&token&&$('company').value===id)$('history').replaceChildren(target);
+ try{
+  await renderHistory(client,id,target);
+  if(!current())return;
+  $('history').replaceChildren(target);
+  note.textContent=failed?'Consulta indisponível. Tente novamente.':
+    'Consulta ao portal às '+new Date().toLocaleTimeString('pt-BR')+' · atualização a cada 60 s com esta aba visível.';
+ }finally{if(current())refresh.disabled=false;}
 }
 $('auth').addEventListener('submit',async e=>{
  e.preventDefault();$('status').textContent='';
@@ -51,7 +83,7 @@ async function entrar(login){
  finally{$('password').value='';bloquear(false);}
 }
 $('company').addEventListener('change',()=>{clean();history();drafts()});
-$('logout').addEventListener('click',async()=>{try{await request('/auth/v1/logout?scope=local',{method:'POST'});}catch{}finally{clean();token=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('email').value='';}});
+$('logout').addEventListener('click',async()=>{const pendingLogout=request('/auth/v1/logout?scope=local',{method:'POST'}).catch(()=>{});clean();token=null;$('history').replaceChildren();$('company').replaceChildren();$('panel').hidden=true;$('login').hidden=false;$('email').value='';await pendingLogout;});
 
 function xmlTeste(row){
  const {matricula,tipo,data_aso,resultado,data_exame,id,criado_em}=row;
@@ -69,8 +101,14 @@ function xmlTeste(row){
 }
 let generation=0;
 function clean(){
- generation++;$('aso').hidden=true;$('acesso').textContent='';$('aso').reset();$('rascunhos').replaceChildren();$('aviso').textContent='';$('history').replaceChildren();
+ generation++;historySeq++;refresh.disabled=false;note.textContent='';$('aso').hidden=true;$('acesso').textContent='';$('aso').reset();$('rascunhos').replaceChildren();$('aviso').textContent='';$('history').replaceChildren();
 }
+refresh.onclick=()=>{if(!$('aso').hidden)history();else Promise.allSettled([drafts(),history()]);};
+function tick(){
+ if(!document.hidden&&!$('aso').hidden&&!refresh.disabled)history();
+}
+document.addEventListener('visibilitychange',tick);
+setInterval(tick,60000);
 async function drafts(){
  const epoch=generation,company=$('company').value;
  if(!token||!company)return;
@@ -89,6 +127,10 @@ async function drafts(){
  const b=document.createElement('button');
  b.textContent='Baixar XML de teste · '+row.matricula+' · '+row.data_aso;
  b.onclick=async()=>{
+ if(epoch!==generation||!token)return;
+ try{if(!await allowedNow(company))throw Error();}
+ catch{if(epoch===generation)revokeView();return;}
+ if(epoch!==generation||!token)return;
  try{
  let blob;
  if(document.documentElement.dataset.worker==='local'){
